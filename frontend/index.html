@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuickPoll — Serverless Live Polling</title>
+  <script src="/config.js" onerror="window.QUICKPOLL_CONFIG = window.QUICKPOLL_CONFIG || {};"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --teal: #0d9488;
+      --teal-hover: #0f766e;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --success: #16a34a;
+      --success-soft: #f0fdf4;
+      --shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 4px 10px -6px rgba(15, 23, 42, 0.05);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: linear-gradient(180deg, #eff6ff 0%, var(--bg) 240px);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.6;
+    }
+
+    header {
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      max-width: 960px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1.2rem;
+      color: var(--text);
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .brand-badge {
+      background: var(--primary);
+      color: #fff;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      font-size: 1rem;
+    }
+    .header-meta {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 820px;
+      margin: 8px auto 40px;
+      padding: 0 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 28px;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-bottom: 24px;
+    }
+
+    label {
+      display: block;
+      font-weight: 700;
+      font-size: 0.9rem;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+
+    input[type="text"], input[type="url"] {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 1rem;
+      color: var(--text);
+      background: #fff;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    input[type="text"]:focus, input[type="url"]:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+
+    .field { margin-bottom: 20px; }
+
+    .option-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .option-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: #eff6ff;
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 0.85rem;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.98rem;
+      border: 1.5px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-decoration: none;
+    }
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+
+    .btn-teal {
+      background: var(--teal);
+      color: #fff;
+    }
+    .btn-teal:hover:not(:disabled) { background: var(--teal-hover); }
+
+    .btn-outline {
+      background: #fff;
+      border-color: var(--border);
+      color: var(--text);
+    }
+    .btn-outline:hover:not(:disabled) { background: #f8fafc; border-color: #cbd5e1; }
+
+    .btn-danger-outline {
+      background: #fff;
+      border-color: #fecaca;
+      color: var(--danger);
+    }
+    .btn-danger-outline:hover:not(:disabled) { background: var(--danger-soft); }
+
+    .btn-sm { padding: 8px 12px; font-size: 0.85rem; border-radius: 8px; }
+    .btn-full { width: 100%; }
+
+    .btn-icon-remove {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 1.1rem;
+      flex-shrink: 0;
+    }
+    .btn-icon-remove:hover:not(:disabled) {
+      color: var(--danger);
+      border-color: #fecaca;
+      background: var(--danger-soft);
+    }
+    .btn-icon-remove:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 24px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+    .pill-open { background: var(--success-soft); color: var(--success); border: 1px solid #bbf7d0; }
+    .pill-closed { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .alert {
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      margin-bottom: 18px;
+      display: none;
+    }
+    .alert.show { display: block; }
+    .alert-error { background: var(--danger-soft); color: #991b1b; border: 1px solid #fecaca; }
+    .alert-info { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+
+    /* Admin QR Layout */
+    .qr-grid {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      gap: 28px;
+      align-items: center;
+      margin-top: 18px;
+    }
+    @media (max-width: 720px) {
+      .qr-grid { grid-template-columns: 1fr; text-align: center; }
+    }
+    .qr-box {
+      background: #fff;
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 280px;
+      margin: 0 auto;
+    }
+    .vote-counter-card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin: 16px 0;
+    }
+    .vote-counter-num {
+      font-size: 2.6rem;
+      font-weight: 900;
+      line-height: 1.1;
+      color: var(--primary);
+    }
+    .vote-counter-sub {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-top: 4px;
+    }
+    .url-box {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .url-box input {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.84rem;
+      background: #f8fafc;
+    }
+
+    /* Results Chart */
+    .result-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin: 24px 0;
+    }
+    .result-item-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 6px;
+    }
+    .result-label {
+      font-weight: 700;
+      font-size: 1.05rem;
+      word-break: break-word;
+    }
+    .result-stats {
+      font-weight: 800;
+      font-size: 1rem;
+      white-space: nowrap;
+      color: var(--text);
+    }
+    .result-stats span {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.88rem;
+      margin-left: 6px;
+    }
+    .bar-track {
+      height: 28px;
+      background: #f1f5f9;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      min-width: 0;
+    }
+
+    /* Audience Vote Buttons */
+    .choice-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin: 22px 0;
+    }
+    .choice-btn {
+      width: 100%;
+      min-height: 58px;
+      padding: 14px 18px;
+      border-radius: 14px;
+      border: 2px solid var(--border);
+      background: #fff;
+      text-align: left;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      transition: all 0.14s ease;
+    }
+    .choice-btn:hover { border-color: #93c5fd; background: #f8fafc; }
+    .choice-btn.selected {
+      border-color: var(--teal);
+      background: #f0fdfa;
+      box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.14);
+    }
+    .choice-radio {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid #cbd5e1;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+    }
+    .choice-btn.selected .choice-radio {
+      border-color: var(--teal);
+    }
+    .choice-btn.selected .choice-radio::after {
+      content: "";
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--teal);
+    }
+
+    .status-screen {
+      text-align: center;
+      padding: 32px 16px;
+    }
+    .status-icon {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      margin: 0 auto 16px;
+      display: grid;
+      place-items: center;
+      font-size: 2rem;
+      font-weight: 800;
+    }
+    .status-icon.ok { background: var(--success-soft); color: var(--success); }
+    .status-icon.closed { background: #f1f5f9; color: #64748b; }
+
+    .preset-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .config-banner {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #92400e;
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+      display: none;
+    }
+    .config-banner.show { display: block; }
+    .config-banner-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    footer {
+      text-align: center;
+      padding: 16px;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand" id="brandHome" href="/">
+      <span class="brand-badge">Q</span>
+      <span>QuickPoll</span>
+    </a>
+    <div class="header-meta" id="headerMeta">AWS Serverless</div>
+  </header>
+
+  <main>
+    <div id="configBanner" class="config-banner">
+      <strong>APIエンドポイントが未設定です。</strong>
+      <code>frontend/config.js</code> を配置するか、テスト用に以下へ ApiEndpoint を入力して保存してください。
+      <div class="config-banner-row">
+        <input id="manualApiInput" type="url" placeholder="https://xxxxxxxxxx.execute-api.ap-northeast-1.amazonaws.com" />
+        <button id="saveApiBtn" class="btn btn-primary btn-sm" type="button">保存</button>
+      </div>
+    </div>
+
+    <div id="globalAlert" class="alert"></div>
+    <div id="app" class="card">読み込み中...</div>
+  </main>
+
+  <footer>
+    Powered by Amazon CloudFront, S3, API Gateway (HTTP API), AWS Lambda &amp; DynamoDB
+  </footer>
+
+  <script>
+    (function () {
+      const BAR_COLORS = ["#2563eb", "#0d9488", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899"];
+      const POLL_INTERVAL_MS = 3000;
+
+      let pollTimer = null;
+      let currentRoute = null;
+
+      const appEl = document.getElementById("app");
+      const alertEl = document.getElementById("globalAlert");
+      const configBannerEl = document.getElementById("configBanner");
+      const headerMetaEl = document.getElementById("headerMeta");
+
+      function getApiBase() {
+        const fromConfig = (window.QUICKPOLL_CONFIG && window.QUICKPOLL_CONFIG.apiEndpoint) || "";
+        const fromStorage = localStorage.getItem("quickpoll_api_endpoint") || "";
+        const raw = (fromConfig || fromStorage).trim().replace(/\/+$/, "");
+        return raw;
+      }
+
+      function checkConfigBanner() {
+        const base = getApiBase();
+        if (!base || base.includes("YOUR_API_ID")) {
+          configBannerEl.classList.add("show");
+          return false;
+        }
+        configBannerEl.classList.remove("show");
+        return true;
+      }
+
+      document.getElementById("saveApiBtn").addEventListener("click", () => {
+        const val = document.getElementById("manualApiInput").value.trim().replace(/\/+$/, "");
+        if (!val.startsWith("https://") && !val.startsWith("http://")) {
+          showAlert("https:// から始まるAPI URLを入力してください。", "error");
+          return;
+        }
+        localStorage.setItem("quickpoll_api_endpoint", val);
+        clearAlert();
+        checkConfigBanner();
+        renderRoute();
+      });
+
+      function showAlert(msg, type = "error") {
+        alertEl.textContent = msg;
+        alertEl.className = `alert show alert-${type}`;
+      }
+
+      function clearAlert() {
+        alertEl.textContent = "";
+        alertEl.className = "alert";
+      }
+
+      function stopPolling() {
+        if (pollTimer) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
+      }
+
+      function navigate(path) {
+        stopPolling();
+        clearAlert();
+        window.history.pushState({}, "", path);
+        renderRoute();
+      }
+
+      document.getElementById("brandHome").addEventListener("click", (e) => {
+        e.preventDefault();
+        navigate("/");
+      });
+
+      window.addEventListener("popstate", () => {
+        stopPolling();
+        clearAlert();
+        renderRoute();
+      });
+
+      async function apiRequest(method, path, { body = null, adminToken = null, retry429 = false } = {}) {
+        const base = getApiBase();
+        if (!base || base.includes("YOUR_API_ID")) {
+          throw new Error("APIエンドポイントが設定されていません。");
+        }
+
+        const headers = { "Content-Type": "application/json" };
+        if (adminToken) headers["X-Admin-Token"] = adminToken;
+
+        const exec = async () => {
+          const res = await fetch(`${base}${path}`, {
+            method,
+            headers,
+            body: body ? JSON.stringify(body) : undefined,
+          });
+          let data = {};
+          try { data = await res.json(); } catch (_) {}
+          return { res, data };
+        };
+
+        let result = await exec();
+        // 一斉投票時の瞬間的な429（スロットリング）に対して1秒後に1回だけ自動リトライ
+        if (retry429 && result.res.status === 429) {
+          await new Promise((r) => setTimeout(r, 1000));
+          result = await exec();
+        }
+
+        if (!result.res.ok) {
+          const err = new Error(result.data.error || `エラーが発生しました (HTTP ${result.res.status})`);
+          err.status = result.res.status;
+          throw err;
+        }
+        return result.data;
+      }
+
+      function getAdminToken(pollId) {
+        return localStorage.getItem(`quickpoll_admin_${pollId}`);
+      }
+
+      function setAdminToken(pollId, token) {
+        localStorage.setItem(`quickpoll_admin_${pollId}`, token);
+      }
+
+      function hasVoted(pollId) {
+        return localStorage.getItem(`quickpoll_voted_${pollId}`) === "true";
+      }
+
+      function markVoted(pollId) {
+        localStorage.setItem(`quickpoll_voted_${pollId}`, "true");
+      }
+
+      function parseRoute() {
+        const path = window.location.pathname.replace(/\/+$/, "") || "/";
+        let m;
+        if ((m = path.match(/^\/admin\/([^/]+)$/))) return { view: "admin", pollId: m[1] };
+        if ((m = path.match(/^\/result\/([^/]+)$/))) return { view: "result", pollId: m[1] };
+        if ((m = path.match(/^\/vote\/([^/]+)$/))) return { view: "vote", pollId: m[1] };
+        return { view: "create" };
+      }
+
+      // ==========================================
+      // 1. オーナー作成画面 (/)
+      // ==========================================
+      function renderCreateView() {
+        headerMetaEl.textContent = "オーナー作成画面";
+        let options = ["", "", "", ""];
+
+        appEl.innerHTML = `
+          <div class="preset-bar">
+            <div>
+              <h1>新しいアンケートを開始</h1>
+              <p class="subtitle">設問と選択肢（2〜6択）を入力すると、新しいGUIDと投票用QRコードを発行します。</p>
+            </div>
+            <button type="button" id="fillSampleBtn" class="btn btn-outline btn-sm">サンプル入力</button>
+          </div>
+          <form id="createForm">
+            <div class="field">
+              <label for="questionInput">質問文（最大200文字）</label>
+              <input id="questionInput" type="text" maxlength="200" required placeholder="例：次回の勉強会テーマで一番興味があるものは？" />
+            </div>
+            <div class="field">
+              <label>選択肢（2〜6個 / 各最大80文字）</label>
+              <div id="optionsContainer"></div>
+              <button type="button" id="addOptionBtn" class="btn btn-outline btn-sm" style="margin-top:8px;">＋ 選択肢を追加</button>
+            </div>
+            <div class="actions">
+              <button type="submit" id="startBtn" class="btn btn-primary btn-full">新GUIDでアンケートを開始（QR表示へ）</button>
+            </div>
+          </form>
+        `;
+
+        const container = document.getElementById("optionsContainer");
+        const addBtn = document.getElementById("addOptionBtn");
+        const questionInput = document.getElementById("questionInput");
+
+        function syncInputsFromDOM() {
+          const inputs = container.querySelectorAll("input[data-opt-idx]");
+          if (inputs.length > 0) {
+            options = Array.from(inputs).map((el) => el.value);
+          }
+        }
+
+        function renderOptions() {
+          container.innerHTML = "";
+          options.forEach((val, idx) => {
+            const row = document.createElement("div");
+            row.className = "option-row";
+
+            const num = document.createElement("span");
+            num.className = "option-num";
+            num.textContent = String(idx + 1);
+
+            const input = document.createElement("input");
+            input.type = "text";
+            input.maxLength = 80;
+            input.placeholder = `選択肢 ${idx + 1}`;
+            input.value = val;
+            input.dataset.optIdx = String(idx);
+            if (idx < 2) input.required = true;
+
+            const rm = document.createElement("button");
+            rm.type = "button";
+            rm.className = "btn-icon-remove";
+            rm.textContent = "×";
+            rm.title = "削除";
+            rm.disabled = options.length <= 2;
+            rm.addEventListener("click", () => {
+              syncInputsFromDOM();
+              if (options.length > 2) {
+                options.splice(idx, 1);
+                renderOptions();
+              }
+            });
+
+            row.append(num, input, rm);
+            container.appendChild(row);
+          });
+          addBtn.disabled = options.length >= 6;
+        }
+
+        addBtn.addEventListener("click", () => {
+          syncInputsFromDOM();
+          if (options.length < 6) {
+            options.push("");
+            renderOptions();
+          }
+        });
+
+        document.getElementById("fillSampleBtn").addEventListener("click", () => {
+          questionInput.value = "次回の社内勉強会で取り上げてほしいテーマは？";
+          options = ["AWS サーバレス実践", "生成AI × 業務自動化", "コンテナ / ECS 入門", "IaC (SAM / CDK) 設計"];
+          renderOptions();
+        });
+
+        renderOptions();
+
+        document.getElementById("createForm").addEventListener("submit", async (e) => {
+          e.preventDefault();
+          clearAlert();
+          syncInputsFromDOM();
+
+          const question = questionInput.value.trim();
+          const cleaned = options.map((o) => o.trim()).filter(Boolean);
+          if (!question) {
+            showAlert("質問文を入力してください。");
+            return;
+          }
+          if (cleaned.length < 2 || cleaned.length > 6) {
+            showAlert("選択肢は2〜6個入力してください。");
+            return;
+          }
+
+          const startBtn = document.getElementById("startBtn");
+          startBtn.disabled = true;
+          startBtn.textContent = "発行中...";
+
+          try {
+            const data = await apiRequest("POST", "/polls", {
+              body: { question, options: cleaned },
+            });
+            setAdminToken(data.pollId, data.adminToken);
+            navigate(`/admin/${data.pollId}`);
+          } catch (err) {
+            showAlert(err.message);
+            startBtn.disabled = false;
+            startBtn.textContent = "新GUIDでアンケートを開始（QR表示へ）";
+          }
+        });
+      }
+
+      // ==========================================
+      // 2. オーナーQR待機画面 (/admin/{pollId})
+      // ==========================================
+      async function renderAdminView(pollId) {
+        headerMetaEl.textContent = "オーナーQR待機画面";
+        appEl.innerHTML = `<p>アンケートを読み込み中...</p>`;
+
+        let poll;
+        try {
+          poll = await apiRequest("GET", `/polls/${encodeURIComponent(pollId)}`);
+        } catch (err) {
+          showAlert(err.message);
+          appEl.innerHTML = `
+            <div class="status-screen">
+              <h1>アンケートが見つかりません</h1>
+              <p class="subtitle">URLが誤っているか、有効期限（TTL）を過ぎている可能性があります。</p>
+              <button class="btn btn-primary" id="backHomeBtn">新しく作成する</button>
+            </div>`;
+          document.getElementById("backHomeBtn").addEventListener("click", () => navigate("/"));
+          return;
+        }
+
+        const voteUrl = `${window.location.origin}/vote/${poll.pollId}`;
+        const adminToken = getAdminToken(poll.pollId);
+
+        appEl.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+            <span id="statusBadge" class="pill"></span>
+            <span style="font-size:0.8rem; color:var(--muted); font-family:monospace;">ID: ${escapeHtml(poll.pollId)}</span>
+          </div>
+          <h1 id="pollQuestion"></h1>
+          <div class="qr-grid">
+            <div class="qr-box" id="qrCanvas"></div>
+            <div>
+              <p style="font-weight:700; margin-bottom:6px;">スマホでQRコードを読み取って投票してください</p>
+              <div class="vote-counter-card">
+                <div class="vote-counter-num"><span id="totalVotesNum">0</span> <span style="font-size:1.1rem; color:var(--muted); font-weight:700;">票</span></div>
+                <div class="vote-counter-sub" id="voteLimitText">上限 1,000 票 / 3秒ごとに自動更新</div>
+              </div>
+              <div class="url-box">
+                <input id="voteUrlInput" type="text" readonly />
+                <button type="button" id="copyUrlBtn" class="btn btn-outline btn-sm">コピー</button>
+              </div>
+              <div class="actions">
+                <button type="button" id="toResultBtn" class="btn btn-primary">結果画面へ遷移</button>
+                ${adminToken ? `<button type="button" id="toggleStatusBtn" class="btn btn-danger-outline"></button>` : ""}
+                <button type="button" id="newPollBtn" class="btn btn-outline">新GUIDで新規作成</button>
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById("pollQuestion").textContent = poll.question;
+        document.getElementById("voteUrlInput").value = voteUrl;
+
+        const qrContainer = document.getElementById("qrCanvas");
+        if (typeof QRCode !== "undefined") {
+          new QRCode(qrContainer, {
+            text: voteUrl,
+            width: 240,
+            height: 240,
+            colorDark: "#0f172a",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.M,
+          });
+        } else {
+          qrContainer.textContent = "QRライブラリ読込失敗（下のURLを共有してください）";
+        }
+
+        document.getElementById("copyUrlBtn").addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(voteUrl);
+            const btn = document.getElementById("copyUrlBtn");
+            btn.textContent = "コピー済";
+            setTimeout(() => (btn.textContent = "コピー"), 1500);
+          } catch (_) {
+            document.getElementById("voteUrlInput").select();
+          }
+        });
+
+        document.getElementById("toResultBtn").addEventListener("click", () => navigate(`/result/${poll.pollId}`));
+        document.getElementById("newPollBtn").addEventListener("click", () => navigate("/"));
+
+        function updateAdminUI(p) {
+          const total = calcTotalVotes(p);
+          const maxVotes = p.maxVotes || 1000;
+          const isOpen = p.status === "OPEN";
+          document.getElementById("totalVotesNum").textContent = String(total);
+          document.getElementById("voteLimitText").textContent = isOpen
+            ? `上限 ${maxVotes.toLocaleString()} 票 / 3秒ごとに自動更新`
+            : `受付終了（最終 ${total.toLocaleString()} 票）`;
+
+          const badge = document.getElementById("statusBadge");
+          badge.className = `pill ${isOpen ? "pill-open" : "pill-closed"}`;
+          badge.innerHTML = `<span class="dot"></span>${isOpen ? "OPEN (受付中)" : "CLOSED (受付終了)"}`;
+
+          const toggleBtn = document.getElementById("toggleStatusBtn");
+          if (toggleBtn) {
+            toggleBtn.textContent = isOpen ? "受付を締め切る" : "受付を再開する";
+            toggleBtn.dataset.nextStatus = isOpen ? "CLOSED" : "OPEN";
+          }
+
+          if (!isOpen) stopPolling();
+        }
+
+        const toggleBtn = document.getElementById("toggleStatusBtn");
+        if (toggleBtn) {
+          toggleBtn.addEventListener("click", async () => {
+            clearAlert();
+            toggleBtn.disabled = true;
+            try {
+              const updated = await apiRequest("PATCH", `/polls/${encodeURIComponent(pollId)}/status`, {
+                body: { status: toggleBtn.dataset.nextStatus },
+                adminToken,
+              });
+              updateAdminUI(updated);
+              if (updated.status === "OPEN") startAdminPolling();
+            } catch (err) {
+              showAlert(err.message);
+            } finally {
+              toggleBtn.disabled = false;
+            }
+          });
+        }
+
+        function startAdminPolling() {
+          stopPolling();
+          pollTimer = setInterval(async () => {
+            try {
+              const latest = await apiRequest("GET", `/polls/${encodeURIComponent(pollId)}`);
+              updateAdminUI(latest);
+            } catch (_) {}
+          }, POLL_INTERVAL_MS);
+        }
+
+        updateAdminUI(poll);
+        if (poll.status === "OPEN") startAdminPolling();
+      }
+
+      // ==========================================
+      // 3. オーナー結果画面 (/result/{pollId})
+      // ==========================================
+      async function renderResultView(pollId) {
+        headerMetaEl.textContent = "リアルタイム集計結果";
+        appEl.innerHTML = `<p>集計結果を読み込み中...</p>`;
+
+        let poll;
+        try {
+          poll = await apiRequest("GET", `/polls/${encodeURIComponent(pollId)}`);
+        } catch (err) {
+          showAlert(err.message);
+          appEl.innerHTML = `
+            <div class="status-screen">
+              <h1>アンケートが見つかりません</h1>
+              <button class="btn btn-primary" id="backHomeBtn">新しく作成する</button>
+            </div>`;
+          document.getElementById("backHomeBtn").addEventListener("click", () => navigate("/"));
+          return;
+        }
+
+        const adminToken = getAdminToken(poll.pollId);
+
+        appEl.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+            <span id="statusBadge" class="pill"></span>
+            <span id="totalMeta" style="font-weight:800; color:var(--primary);"></span>
+          </div>
+          <h1 id="pollQuestion"></h1>
+          <div id="resultList" class="result-list"></div>
+          <div class="actions">
+            <button type="button" id="backQrBtn" class="btn btn-outline">QR画面へ戻る</button>
+            ${adminToken ? `<button type="button" id="toggleStatusBtn" class="btn btn-danger-outline"></button>` : ""}
+            <button type="button" id="newPollBtn" class="btn btn-primary">新GUIDで次のアンケートを開始</button>
+          </div>
+        `;
+
+        document.getElementById("pollQuestion").textContent = poll.question;
+        document.getElementById("backQrBtn").addEventListener("click", () => navigate(`/admin/${poll.pollId}`));
+        document.getElementById("newPollBtn").addEventListener("click", () => navigate("/"));
+
+        function updateResultUI(p) {
+          const total = calcTotalVotes(p);
+          const isOpen = p.status === "OPEN";
+          const badge = document.getElementById("statusBadge");
+          badge.className = `pill ${isOpen ? "pill-open" : "pill-closed"}`;
+          badge.innerHTML = `<span class="dot"></span>${isOpen ? "OPEN (ライブ集計中)" : "CLOSED (確定)"}`;
+          document.getElementById("totalMeta").textContent = `総投票数: ${total.toLocaleString()} 票`;
+
+          const listEl = document.getElementById("resultList");
+          listEl.innerHTML = "";
+          p.options.forEach((optText, idx) => {
+            const count = Number((p.counts && p.counts[String(idx)]) || 0);
+            const pct = total > 0 ? Math.round((count / total) * 1000) / 10 : 0;
+
+            const wrap = document.createElement("div");
+
+            const head = document.createElement("div");
+            head.className = "result-item-head";
+
+            const lbl = document.createElement("div");
+            lbl.className = "result-label";
+            lbl.textContent = `${idx + 1}. ${optText}`;
+
+            const stats = document.createElement("div");
+            stats.className = "result-stats";
+            stats.textContent = `${pct.toFixed(1)}%`;
+            const sub = document.createElement("span");
+            sub.textContent = `(${count.toLocaleString()} 票)`;
+            stats.appendChild(sub);
+
+            head.append(lbl, stats);
+
+            const track = document.createElement("div");
+            track.className = "bar-track";
+            const fill = document.createElement("div");
+            fill.className = "bar-fill";
+            fill.style.width = `${pct}%`;
+            fill.style.background = BAR_COLORS[idx % BAR_COLORS.length];
+            track.appendChild(fill);
+
+            wrap.append(head, track);
+            listEl.appendChild(wrap);
+          });
+
+          const toggleBtn = document.getElementById("toggleStatusBtn");
+          if (toggleBtn) {
+            toggleBtn.textContent = isOpen ? "受付を締め切る" : "受付を再開する";
+            toggleBtn.dataset.nextStatus = isOpen ? "CLOSED" : "OPEN";
+          }
+
+          if (!isOpen) stopPolling();
+        }
+
+        const toggleBtn = document.getElementById("toggleStatusBtn");
+        if (toggleBtn) {
+          toggleBtn.addEventListener("click", async () => {
+            clearAlert();
+            toggleBtn.disabled = true;
+            try {
+              const updated = await apiRequest("PATCH", `/polls/${encodeURIComponent(pollId)}/status`, {
+                body: { status: toggleBtn.dataset.nextStatus },
+                adminToken,
+              });
+              updateResultUI(updated);
+              if (updated.status === "OPEN") startResultPolling();
+            } catch (err) {
+              showAlert(err.message);
+            } finally {
+              toggleBtn.disabled = false;
+            }
+          });
+        }
+
+        function startResultPolling() {
+          stopPolling();
+          pollTimer = setInterval(async () => {
+            try {
+              const latest = await apiRequest("GET", `/polls/${encodeURIComponent(pollId)}`);
+              updateResultUI(latest);
+            } catch (_) {}
+          }, POLL_INTERVAL_MS);
+        }
+
+        updateResultUI(poll);
+        if (poll.status === "OPEN") startResultPolling();
+      }
+
+      // ==========================================
+      // 4. 聴衆投票画面 (/vote/{pollId})
+      // ==========================================
+      async function renderVoteView(pollId) {
+        headerMetaEl.textContent = "アンケート回答";
+        appEl.innerHTML = `<p>アンケートを読み込み中...</p>`;
+
+        let poll;
+        try {
+          poll = await apiRequest("GET", `/polls/${encodeURIComponent(pollId)}`);
+        } catch (err) {
+          showAlert(err.message);
+          appEl.innerHTML = `
+            <div class="status-screen">
+              <div class="status-icon closed">!</div>
+              <h1>アンケートが見つかりません</h1>
+              <p class="subtitle">QRコードをもう一度読み取るか、主催者へご確認ください。</p>
+            </div>`;
+          return;
+        }
+
+        if (hasVoted(poll.pollId)) {
+          renderVotedThanks(poll.question);
+          return;
+        }
+
+        const total = calcTotalVotes(poll);
+        const maxVotes = poll.maxVotes || 1000;
+        if (poll.status !== "OPEN" || total >= maxVotes) {
+          renderClosedScreen(poll.question, total >= maxVotes ? "投票上限に達したため受付を終了しました。" : "このアンケートは受付を終了しました。");
+          return;
+        }
+
+        let selectedIdx = null;
+        appEl.innerHTML = `
+          <span class="pill pill-open" style="margin-bottom:12px;"><span class="dot"></span>OPEN (投票受付中)</span>
+          <h1 id="pollQuestion"></h1>
+          <p class="subtitle">1つ選んで「投票する」をタップしてください。</p>
+          <div id="choiceList" class="choice-list"></div>
+          <button type="button" id="submitVoteBtn" class="btn btn-teal btn-full" disabled>投票する</button>
+        `;
+
+        document.getElementById("pollQuestion").textContent = poll.question;
+        const choiceList = document.getElementById("choiceList");
+        const submitBtn = document.getElementById("submitVoteBtn");
+
+        poll.options.forEach((optText, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "choice-btn";
+
+          const radio = document.createElement("span");
+          radio.className = "choice-radio";
+          const label = document.createElement("span");
+          label.textContent = optText;
+
+          btn.append(radio, label);
+          btn.addEventListener("click", () => {
+            selectedIdx = idx;
+            choiceList.querySelectorAll(".choice-btn").forEach((b) => b.classList.remove("selected"));
+            btn.classList.add("selected");
+            submitBtn.disabled = false;
+          });
+          choiceList.appendChild(btn);
+        });
+
+        submitBtn.addEventListener("click", async () => {
+          if (selectedIdx === null) return;
+          clearAlert();
+          submitBtn.disabled = true;
+          submitBtn.textContent = "送信中...";
+
+          try {
+            await apiRequest("POST", `/polls/${encodeURIComponent(pollId)}/vote`, {
+              body: { optionIndex: selectedIdx },
+              retry429: true,
+            });
+            markVoted(poll.pollId);
+            renderVotedThanks(poll.question);
+          } catch (err) {
+            if (err.status === 409) {
+              renderClosedScreen(poll.question, err.message);
+              return;
+            }
+            showAlert(err.message);
+            submitBtn.disabled = false;
+            submitBtn.textContent = "投票する";
+          }
+        });
+      }
+
+      function renderVotedThanks(question) {
+        appEl.innerHTML = `
+          <div class="status-screen">
+            <div class="status-icon ok">✓</div>
+            <h1>投票ありがとうございました！</h1>
+            <p class="subtitle" id="votedQ"></p>
+            <p style="font-size:0.88rem; color:var(--muted);">集計結果は会場スクリーンをご覧ください。</p>
+          </div>
+        `;
+        document.getElementById("votedQ").textContent = question;
+      }
+
+      function renderClosedScreen(question, reason) {
+        appEl.innerHTML = `
+          <div class="status-screen">
+            <div class="status-icon closed">🔒</div>
+            <h1>受付終了</h1>
+            <p class="subtitle" id="closedQ"></p>
+            <p style="font-size:0.9rem; color:var(--muted);" id="closedReason"></p>
+          </div>
+        `;
+        document.getElementById("closedQ").textContent = question;
+        document.getElementById("closedReason").textContent = reason;
+      }
+
+      function calcTotalVotes(poll) {
+        if (typeof poll.totalVotes === "number") return poll.totalVotes;
+        return Object.values(poll.counts || {}).reduce((acc, v) => acc + Number(v || 0), 0);
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, (m) => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+        }[m]));
+      }
+
+      function renderRoute() {
+        stopPolling();
+        checkConfigBanner();
+        currentRoute = parseRoute();
+        if (currentRoute.view === "admin") return renderAdminView(currentRoute.pollId);
+        if (currentRoute.view === "result") return renderResultView(currentRoute.pollId);
+        if (currentRoute.view === "vote") return renderVoteView(currentRoute.pollId);
+        return renderCreateView();
+      }
+
+      renderRoute();
+    })();
+  </script>
+</body>
+</html>
