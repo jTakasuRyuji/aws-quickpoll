@@ -1,0 +1,21 @@
+# AWS SAM
+.aws-sam/
+samconfig.toml
+
+# Generated runtime config (contains deployed API endpoint)
+frontend/config.js
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
