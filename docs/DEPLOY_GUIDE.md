@@ -151,6 +151,8 @@ aws s3 rm "s3://${BUCKET}" --recursive
 sam delete --stack-name "${STACK_NAME}" --region "${REGION}"
 ```
 
+> **注意（SAM 管理バケットについて）:** `sam deploy --resolve-s3` が使う管理バケット `aws-sam-cli-managed-default-samclisourcebucket-*` はスタックの外にあるため、上記の手順では削除されません。残しておいて問題ありません。もしこのバケットも削除した場合は、次回デプロイ時に自動では再作成されず `S3 Bucket does not exist` で失敗します（復旧方法は「7. トラブルシューティング」を参照）。
+
 ---
 
 ## 7. トラブルシューティング
@@ -167,8 +169,17 @@ sam delete --stack-name "${STACK_NAME}" --region "${REGION}"
   - 症状: `PythonPipBuilder:Validation - Binary validation failed for python ... did not satisfy constraints for runtime: python3.12`
   - 原因: `sam build` は、ビルド環境の Python が `template.yaml` の Lambda ランタイム（`python3.12`）と一致することを要求する。AWS CloudShell のデフォルト Python は 3.13 系のため、そのままでは失敗する（ローカルPCでも同様に、ランタイムと一致するバージョンが必要）。
   - 対処（CloudShell）: `sudo dnf install -y python3.12 python3.12-pip`
+  - 注意: CloudShell で dnf により入れたパッケージは、永続化されるホームディレクトリの外にあるため、環境が再作成されると消える。その場合は同じコマンドで入れ直す。
     - `python3.12-pip` も必須。本体だけを入れると、次に `Failed to find a Python runtime containing pip on the PATH` で失敗する。
 * **CloudFront 作成時に「Your account must be verified」でスタック作成が失敗する**
   - 症状: `AWS::CloudFront::Distribution` が 403 で失敗し、`Your account must be verified before you can add new CloudFront resources` と表示される。スタックはロールバックされる。
   - 原因: アカウントが未確認の状態では、新規の CloudFront ディストリビューションを作成できない（テンプレートや IAM の問題ではない。同時に表示される IAM ロール等の失敗は `Resource creation cancelled`、つまり巻き添え）。
   - 対処: AWS Support に「アカウントと請求」のケースを起票し、アカウント確認を依頼する。確認完了後、ロールバック済みスタックを削除してから再デプロイする。
+* **デプロイ時に `S3 Bucket does not exist` で失敗する（SAM 管理バケット削除後）**
+  - 症状: `Managed S3 bucket: aws-sam-cli-managed-default-samclisourcebucket-*` と表示された直後、`Unable to upload artifact ... S3 Bucket does not exist` で終了する。
+  - 原因: `--resolve-s3` が使う管理バケットの名前はアカウントとリージョンから決定的に決まるが、バケットを削除済みの場合、SAM はこの流れでは再作成しない。
+  - 対処: 同名のバケットを手動で作成し、バージョニングを有効化してから再デプロイする。
+    ```bash
+    aws s3 mb s3://aws-sam-cli-managed-default-samclisourcebucket-<hash> --region ap-northeast-1
+    aws s3api put-bucket-versioning --bucket aws-sam-cli-managed-default-samclisourcebucket-<hash> --versioning-configuration Status=Enabled
+    ```
