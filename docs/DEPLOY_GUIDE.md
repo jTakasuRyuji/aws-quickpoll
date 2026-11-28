@@ -12,7 +12,7 @@
 | :--- | :--- | :--- |
 | **AWS CLI v2** | `aws --version` | `aws configure` で認証情報とリージョン (`ap-northeast-1`) を設定済み |
 | **AWS SAM CLI** | `sam --version` | v1.100 以降推奨 |
-| **Python 3.12+** | `python3 --version` | Lambda (`arm64` / `python3.12`) のビルドおよびユニットテスト用 |
+| **Python 3.12** | `python3.12 --version` | Lambda ランタイム (`python3.12`) と**同じバージョン**が必要（`sam build` はバージョン一致を検証する。3.13 等では不可）。ユニットテスト用も兼ねる |
 | **Git** | `git --version` | GitHub 連携用 |
 
 認証確認：
@@ -163,3 +163,12 @@ sam delete --stack-name "${STACK_NAME}" --region "${REGION}"
   - 暴発防止のレート制限が正常に機能しています。1分ほど待ってから再試行してください。上限を変更したい場合は `MaxPollsPerMinute` パラメータを変更して再デプロイします。
 * **CloudFront で `/vote/{id}` をリロードすると画面が表示されない**
   - `template.yaml` の `CustomErrorResponses`（403/404 → `/index.html` 200）が反映されているか確認してください。初回作成直後はエッジ伝播に数分かかる場合があります。
+* **`sam build` が Python のバージョン不一致で失敗する（CloudShell 利用時など）**
+  - 症状: `PythonPipBuilder:Validation - Binary validation failed for python ... did not satisfy constraints for runtime: python3.12`
+  - 原因: `sam build` は、ビルド環境の Python が `template.yaml` の Lambda ランタイム（`python3.12`）と一致することを要求する。AWS CloudShell のデフォルト Python は 3.13 系のため、そのままでは失敗する（ローカルPCでも同様に、ランタイムと一致するバージョンが必要）。
+  - 対処（CloudShell）: `sudo dnf install -y python3.12 python3.12-pip`
+    - `python3.12-pip` も必須。本体だけを入れると、次に `Failed to find a Python runtime containing pip on the PATH` で失敗する。
+* **CloudFront 作成時に「Your account must be verified」でスタック作成が失敗する**
+  - 症状: `AWS::CloudFront::Distribution` が 403 で失敗し、`Your account must be verified before you can add new CloudFront resources` と表示される。スタックはロールバックされる。
+  - 原因: アカウントが未確認の状態では、新規の CloudFront ディストリビューションを作成できない（テンプレートや IAM の問題ではない。同時に表示される IAM ロール等の失敗は `Resource creation cancelled`、つまり巻き添え）。
+  - 対処: AWS Support に「アカウントと請求」のケースを起票し、アカウント確認を依頼する。確認完了後、ロールバック済みスタックを削除してから再デプロイする。
