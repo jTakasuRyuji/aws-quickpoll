@@ -1,0 +1,10 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "aws-quickpoll"
+resolve_s3 = true
+s3_prefix = "aws-quickpoll"
+region = "ap-northeast-1"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+parameter_overrides = "PollTtlDays=7 LogRetentionDays=14 MaxVotesPerPoll=1000 MaxPollsPerMinute=2 MonthlyBudgetUsd=3"
