@@ -1,0 +1,2 @@
+# boto3 is bundled in AWS Lambda Python 3.12 runtime.
+# Kept empty for minimal deployment package size; install boto3 locally only for testing.
