@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-and-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install test dependencies
+        run: pip install boto3 pyyaml
+
+      - name: Run Lambda unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Validate template.yaml syntax
+        run: |
+          python -c "
+          import yaml
+          class CFNLoader(yaml.SafeLoader): pass
+          for tag in ('!Ref', '!Sub', '!GetAtt', '!If', '!Not', '!Equals'):
+              CFNLoader.add_constructor(tag, lambda loader, node: None)
+          with open('template.yaml', encoding='utf-8') as f:
+              yaml.load(f, Loader=CFNLoader)
+          print('template.yaml syntax OK')
+          "
